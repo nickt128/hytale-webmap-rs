@@ -8,6 +8,8 @@ Open to pull requests.
 A High-Performance Hytale Map Renderer and Web Viewer. Reads hytale chunks directly without
 the need for a server. No pre-rendering meaning no extra space is used.
 
+<video src="https://github.com/user-attachments/assets/464044ce-1268-4316-a7d2-7be1343168ec"></video>
+
 ## Development
 To build and run the server on linux/bash run:
 
