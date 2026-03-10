@@ -1,0 +1,61 @@
+[package]
+name = "hytale-webmap"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ntex = { version = "2.0", features = ["tokio"] }
+dotenvy = "0.15"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tokio.workspace = true
+glam.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+foldhash.workspace = true
+chrono.workspace = true
+lru.workspace = true
+image.workspace = true
+zip.workspace = true
+hex_color.workspace = true
+thiserror.workspace = true
+fast_image_resize.workspace = true
+
+hytale_region.workspace = true
+hytale_indexed_storage.workspace = true
+
+[features]
+dev = []
+
+
+[workspace]
+resolver = "3"
+members = ["crates/hytale_blocky_model","crates/hytale_indexed_storage","crates/hytale_region"]
+
+[workspace.dependencies]
+thiserror = "2.0"
+tokio = { version = "1.49", features = ["fs", "sync", "io-util"] }
+tracing-subscriber = "0.3"
+tracing = "0.1"
+fixedbitset = "0.5"
+bit-set = "0.8"
+async-compression = { version = "0.4", default-features = false, features = ["tokio", "zstd"] }
+rkyv = { version = "0.8", features = ["big_endian"] }
+bson = { version = "3.1", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_repr = "0.1"
+serde_with = "3.16"
+byteorder = "1.5"
+serde_json = "1.0"
+foldhash = "0.2"
+glam = "0.31"
+chrono = "0.4"
+lru = "0.16"
+image = "0.25"
+zip = "7.2"
+hex_color = "3.0"
+zstd = "0.13"
+fast_image_resize = { version = "6.0", features = ["image"] }
+
+hytale_region = { path = "crates/hytale_region" }
+hytale_indexed_storage = { path = "crates/hytale_indexed_storage" }

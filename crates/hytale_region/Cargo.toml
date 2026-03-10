@@ -1,0 +1,17 @@
+[package]
+name = "hytale_region"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio.workspace = true
+thiserror.workspace = true
+rkyv.workspace = true
+bson.workspace = true
+zstd.workspace = true
+foldhash.workspace = true
+bit-set.workspace = true
+serde.workspace = true
+byteorder.workspace = true
+
+hytale_indexed_storage.workspace = true
