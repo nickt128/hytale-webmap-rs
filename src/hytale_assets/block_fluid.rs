@@ -36,7 +36,10 @@ mod tests {
     #[test]
     fn test_deserialize() {
         let block_fluid: BlockFluidVariant = serde_json::from_str(TEST_INHERITED_JSON).unwrap();
-        assert!(matches!(block_fluid, BlockFluidVariant::BlockFluidInherited(_)));
+        assert!(matches!(
+            block_fluid,
+            BlockFluidVariant::BlockFluidInherited(_)
+        ));
         let block_fluid: BlockFluidVariant = serde_json::from_str(TEST_BLOCK_FLUID_JSON).unwrap();
         assert!(matches!(block_fluid, BlockFluidVariant::BlockFluid(_)));
     }

@@ -5,9 +5,8 @@ pub fn index_chunk(x: i32, z: i32) -> i64 {
 }
 
 pub fn index_column(x: i32, z: i32) -> i32 {
-   (z & 31) << 5 | x & 31
+    (z & 31) << 5 | x & 31
 }
-
 
 pub fn index_block(x: i32, y: i32, z: i32) -> usize {
     ((y & 31) << 10 | (z & 31) << 5 | x & 31) as usize

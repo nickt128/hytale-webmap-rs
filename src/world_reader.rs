@@ -268,7 +268,8 @@ impl ChunkReader {
         }
 
         let store = STORE.get_or_init(|| {
-            RocksDbChunkStorageProvider::open(&*CHUNKS_PATH).expect("failed to open Hytale RocksDB chunk store")
+            RocksDbChunkStorageProvider::open(&*CHUNKS_PATH)
+                .expect("failed to open Hytale RocksDB chunk store")
         });
         let chunk_col = store
             .get_chunk(parsed_coords.chunk_coords.x, parsed_coords.chunk_coords.y)

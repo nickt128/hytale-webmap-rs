@@ -68,10 +68,6 @@ impl BitFieldArr {
 
     pub fn from_array(bits: u32, len: usize, array: Box<[u8]>) -> Self {
         assert_eq!(array.len(), len * bits as usize / 8);
-        Self {
-            bits,
-            len,
-            array,
-        }
+        Self { bits, len, array }
     }
 }

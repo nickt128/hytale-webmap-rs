@@ -1,5 +1,5 @@
-use byteorder::{LittleEndian as LE, ReadBytesExt};
 use crate::palette::bit_field_arr::BitFieldArr;
+use byteorder::{LittleEndian as LE, ReadBytesExt};
 
 pub struct IntBytePalette {
     pub keys: Box<[i32]>,
@@ -19,6 +19,9 @@ impl IntBytePalette {
         let array_len = reader.read_u32::<LE>()? as usize;
         let mut array = unsafe { Box::new_uninit_slice(array_len).assume_init() };
         reader.read_exact(&mut array)?;
-        Ok(IntBytePalette { keys, array: BitFieldArr::from_array(10, 1024, array) })
+        Ok(IntBytePalette {
+            keys,
+            array: BitFieldArr::from_array(10, 1024, array),
+        })
     }
 }

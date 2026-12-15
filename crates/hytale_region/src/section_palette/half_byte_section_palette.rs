@@ -1,13 +1,13 @@
-use byteorder::ReadBytesExt;
-use foldhash::HashMap;
 use crate::bit_util::get_nibble;
 use crate::chunk_util::CHUNK_SIZE;
 use crate::section_palette::{ByteSectionPalette, PaletteEntry};
+use byteorder::ReadBytesExt;
+use foldhash::HashMap;
 
 pub struct HalfByteSectionPalette {
     internal_to_external: HashMap<u8, PaletteEntry>,
     // CHUNK_SIZE / 2 because half byte per voxel is used
-    blocks: Box<[u8; CHUNK_SIZE / 2]>
+    blocks: Box<[u8; CHUNK_SIZE / 2]>,
 }
 
 impl HalfByteSectionPalette {
@@ -23,7 +23,7 @@ impl HalfByteSectionPalette {
         reader.read_exact(&mut blocks)?;
 
         Ok(HalfByteSectionPalette {
-            internal_to_external: HashMap::from_iter(palette.into_iter()),
+            internal_to_external: HashMap::from_iter(palette),
             blocks: blocks.try_into().unwrap(),
         })
     }

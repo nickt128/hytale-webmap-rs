@@ -1,8 +1,8 @@
-use byteorder::ReadBytesExt;
 use crate::chunk_util::CHUNK_SIZE;
 use crate::section_palette::PaletteEntry;
-use foldhash::HashMap;
 use byteorder::BigEndian as BE;
+use byteorder::ReadBytesExt;
+use foldhash::HashMap;
 
 pub struct ShortSectionPalette {
     internal_to_external: HashMap<u16, PaletteEntry>,
@@ -44,7 +44,7 @@ impl ShortSectionPalette {
         let blocks = unsafe { blocks.assume_init() };
 
         Ok(ShortSectionPalette {
-            internal_to_external: HashMap::from_iter(palette.into_iter()),
+            internal_to_external: HashMap::from_iter(palette),
             blocks: blocks.try_into().unwrap(),
         })
     }

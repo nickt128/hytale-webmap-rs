@@ -1,5 +1,3 @@
-mod mesh;
-
 use foldhash::HashMap;
 use glam::{BVec2, Quat, Vec2, Vec3};
 use serde::Deserialize;
@@ -12,8 +10,6 @@ pub struct BlockyModel {
     pub format: Option<String>,
     pub lod: Option<LodMode>,
 }
-
-
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,7 +45,6 @@ pub struct BoxShape {
     pub unwrap_mode: UnwrapMode,
 }
 
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyShape {
@@ -60,7 +55,6 @@ pub struct EmptyShape {
     pub texture_layout: HashMap<String, UvFace>,
     pub unwrap_mode: UnwrapMode,
 }
-
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -156,7 +150,10 @@ mod xyzw_quat {
     }
 
     #[allow(unused)]
-    pub fn serialize<S>(quat: &Quat, serializer: S) -> Result<S::Ok, S::Error> where S: Serializer {
+    pub fn serialize<S>(quat: &Quat, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
         let xyz = Xyzw {
             x: quat.x,
             y: quat.y,
@@ -166,11 +163,13 @@ mod xyzw_quat {
         xyz.serialize(serializer)
     }
 
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<Quat, D::Error> where D: Deserializer<'de> {
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Quat, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
         let v = Xyzw::deserialize(deserializer)?;
         Ok(Quat::from_xyzw(v.x, v.y, v.z, v.w))
     }
-
 }
 
 mod xyz {
@@ -185,7 +184,10 @@ mod xyz {
     }
 
     #[allow(unused)]
-    pub fn serialize<S>(vec3: &Vec3, serializer: S) -> Result<S::Ok, S::Error> where S: Serializer {
+    pub fn serialize<S>(vec3: &Vec3, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
         let xyz = Xyz {
             x: vec3.x,
             y: vec3.y,
@@ -194,7 +196,10 @@ mod xyz {
         xyz.serialize(serializer)
     }
 
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<Vec3, D::Error> where D: Deserializer<'de> {
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Vec3, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
         let xyz = Xyz::deserialize(deserializer)?;
         Ok(Vec3::new(xyz.x, xyz.y, xyz.z))
     }
@@ -211,7 +216,10 @@ mod xy {
     }
 
     #[allow(unused)]
-    pub fn serialize<S>(vec2: &Vec2, serializer: S) -> Result<S::Ok, S::Error> where S: Serializer {
+    pub fn serialize<S>(vec2: &Vec2, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
         let xy = Xy {
             x: vec2.x,
             y: vec2.y,
@@ -219,7 +227,10 @@ mod xy {
         xy.serialize(serializer)
     }
 
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<Vec2, D::Error> where D: Deserializer<'de> {
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Vec2, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
         let xy = Xy::deserialize(deserializer)?;
         Ok(Vec2::new(xy.x, xy.y))
     }
@@ -236,7 +247,10 @@ mod b_xy {
     }
 
     #[allow(unused)]
-    pub fn serialize<S>(bvec2: &BVec2, serializer: S) -> Result<S::Ok, S::Error> where S: Serializer {
+    pub fn serialize<S>(bvec2: &BVec2, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
         let b_xy = BXy {
             x: bvec2.x,
             y: bvec2.y,
@@ -245,7 +259,10 @@ mod b_xy {
         b_xy.serialize(serializer)
     }
 
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<BVec2, D::Error> where D: Deserializer<'de> {
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<BVec2, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
         let b_xy = BXy::deserialize(deserializer)?;
         Ok(BVec2::new(b_xy.x, b_xy.y))
     }
@@ -283,14 +300,19 @@ mod tests {
 
     #[test]
     fn test_deserialize() {
-        let blocky_model: BlockyModel = serde_json::from_str(TEST_BLOCKY_MODEL1).expect("Failed to deserialize blocky model");
+        let blocky_model: BlockyModel =
+            serde_json::from_str(TEST_BLOCKY_MODEL1).expect("Failed to deserialize blocky model");
 
         assert_eq!(blocky_model.nodes.len(), 3);
 
         assert!(matches!(blocky_model.nodes[0].shape, Some(Shape::Quad(_))));
 
-        let blocky_model: BlockyModel = serde_json::from_str(TEST_BLOCKY_MODEL2).expect("Failed to deserialize blocky model");
+        let blocky_model: BlockyModel =
+            serde_json::from_str(TEST_BLOCKY_MODEL2).expect("Failed to deserialize blocky model");
         assert_eq!(blocky_model.nodes[0].children.len(), 6);
-        assert!(matches!(blocky_model.nodes[0].children[0].shape, Some(Shape::Box(_))));
+        assert!(matches!(
+            blocky_model.nodes[0].children[0].shape,
+            Some(Shape::Box(_))
+        ));
     }
 }

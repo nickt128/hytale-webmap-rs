@@ -38,7 +38,7 @@ pub enum TextureDef {
         #[serde(rename = "West")]
         west: String,
         #[serde(rename = "South")]
-        south:String,
+        south: String,
         #[serde(rename = "UpDown")]
         up_down: String,
         #[serde(rename = "North")]
@@ -48,5 +48,5 @@ pub enum TextureDef {
         #[serde(rename = "Weight")]
         weight: Option<i64>,
     },
-    Empty {}
+    Empty {},
 }

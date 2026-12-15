@@ -1,7 +1,7 @@
 mod block_data;
 mod color_util;
-mod world_reader;
 mod hytale_assets;
+mod world_reader;
 
 use crate::block_data::BLOCK_TEXTURES;
 use crate::world_reader::WorldMapReader;
@@ -13,8 +13,7 @@ use std::sync::{Arc, LazyLock};
 use tracing::error;
 
 pub static CHUNKS_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
-    let path =
-        std::env::var("HYTALE_CHUNKS_PATH").unwrap_or("universe/worlds/default/db".into());
+    let path = std::env::var("HYTALE_CHUNKS_PATH").unwrap_or("universe/worlds/default/db".into());
     let path = Path::new(&path);
     if !path.exists() {
         error!("Chunks path {} does not exist", path.display());
@@ -66,11 +65,10 @@ async fn get_tile(coords: web::types::Path<(i32, i32, i32)>) -> impl web::Respon
     let (z, x, y) = coords.into_inner();
     let is_cancelled = Arc::new(());
     let is_cancelled_weak = Arc::downgrade(&is_cancelled);
-    let image = ntex::rt::spawn_blocking(move || {
-        WorldMapReader::get_tile(z, x, y, is_cancelled_weak)
-    })
-    .await
-    .expect("Failed to await spawn_blocking");
+    let image =
+        ntex::rt::spawn_blocking(move || WorldMapReader::get_tile(z, x, y, is_cancelled_weak))
+            .await
+            .expect("Failed to await spawn_blocking");
     drop(is_cancelled);
     let mut bytes: Vec<u8> = Vec::new();
     image
