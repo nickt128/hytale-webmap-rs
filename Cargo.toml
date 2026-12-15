@@ -22,7 +22,6 @@ thiserror.workspace = true
 fast_image_resize.workspace = true
 
 hytale_region.workspace = true
-hytale_indexed_storage.workspace = true
 
 [features]
 dev = []
@@ -30,7 +29,7 @@ dev = []
 
 [workspace]
 resolver = "3"
-members = ["crates/hytale_blocky_model","crates/hytale_indexed_storage","crates/hytale_region"]
+members = ["crates/hytale_blocky_model","crates/hytale_region"]
 
 [workspace.dependencies]
 thiserror = "2.0"
@@ -53,9 +52,9 @@ chrono = "0.4"
 lru = "0.16"
 image = "0.25"
 zip = "7.2"
+rocksdb = { version = "0.25", default-features = false, features = ["zstd"] }
 hex_color = "3.0"
 zstd = "0.13"
 fast_image_resize = { version = "6.0", features = ["image"] }
 
 hytale_region = { path = "crates/hytale_region" }
-hytale_indexed_storage = { path = "crates/hytale_indexed_storage" }

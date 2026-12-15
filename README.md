@@ -14,10 +14,9 @@ the need for a server. No pre-rendering meaning no extra space is used.
 To build and run the server on linux/bash run:
 
 ```bash
-export HYTALE_CHUNKS_PATH="/path/to/chunks"
+export HYTALE_CHUNKS_PATH="/path/to/world/db"
 export HYTALE_ASSETS_PATH="/path/to/Assets.zip"
 cargo run # add --release for better runtime performance
 ```
 
 Or create a `.env` file with the same variables in your working directory.
-
