@@ -1,9 +1,9 @@
 #![allow(unused)]
 
-use foldhash::HashMap;
-use crate::hytale_assets::texture_def::TextureDef;
-use serde::Deserialize;
 use crate::hytale_assets::state_definition::StateDefinition;
+use crate::hytale_assets::texture_def::TextureDef;
+use foldhash::HashMap;
+use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(tag = "DrawType")]

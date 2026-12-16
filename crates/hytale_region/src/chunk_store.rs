@@ -1,28 +1,36 @@
 use crate::block_section::BlockSection;
-use crate::palette::{IntBytePalette, ShortBytePalette};
+use crate::fluid_section::FluidSection;
+use crate::palette::IntBytePalette;
 use byteorder::ReadBytesExt;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer};
 use std::io::Cursor;
-use crate::fluid_section::FluidSection;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct ChunkColumnStore {
+pub struct ChunkStore {
     pub components: ChunkColumnComponents,
+    #[serde(skip)]
+    pub sections: std::collections::BTreeMap<i32, ChunkColumnSection>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct ChunkColumnComponents {
-    pub chunk_column: ChunkColumn,
     pub block_chunk: BlockChunk,
+    pub heightmap_column: HeightmapColumn,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct ChunkColumn {
-    pub sections: Box<[ChunkColumnSection]>,
+pub struct HeightmapColumn {
+    pub heightmap: TreeHeightmap,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct TreeHeightmap {
+    pub top_values: Vec<i32>,
 }
 
 #[derive(Deserialize)]
@@ -41,14 +49,12 @@ pub struct SectionComponents {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct BlockChunk {
-    pub version: i32,
     #[serde(deserialize_with = "deserialize_block_chunk_data")]
     pub data: BlockChunkData,
 }
 
 pub struct BlockChunkData {
     pub needs_physics: bool,
-    pub height: ShortBytePalette,
     pub tint: IntBytePalette,
 }
 
@@ -74,12 +80,9 @@ impl<'de> Visitor<'de> for BlockChunkDataVisitor {
     {
         let mut reader = Cursor::new(v);
         let needs_physics = reader.read_u8().map_err(serde::de::Error::custom)? != 0;
-        let height =
-            ShortBytePalette::deserialize(&mut reader).map_err(serde::de::Error::custom)?;
         let tint = IntBytePalette::deserialize(&mut reader).map_err(serde::de::Error::custom)?;
         Ok(BlockChunkData {
             needs_physics,
-            height,
             tint,
         })
     }

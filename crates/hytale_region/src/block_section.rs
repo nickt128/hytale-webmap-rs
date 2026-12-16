@@ -51,7 +51,7 @@ impl BlockSectionData {
             let mut buffer = unsafe {
                 Box::new_uninit_slice(bitset_len as usize * size_of::<u64>()).assume_init()
             };
-            for chunk in buffer.chunks_exact_mut(size_of::<u64>()) {
+            for chunk in buffer.as_chunks_mut::<{ size_of::<u64>() }>().0 {
                 let long = data.read_u64::<BE>()?;
                 chunk.copy_from_slice(&long.to_le_bytes());
             }

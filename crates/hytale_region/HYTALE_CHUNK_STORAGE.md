@@ -1,47 +1,45 @@
-# Hytale `region.bin`
+# Hytale 0.8 chunk storage
 
-Each region.bin file is what hytale calls an IndexedStorageFile. The files start with a 32 byte header.
-The first 20 bytes of the IndexedStorageFile is the magic string "HytaleIndexedStorage".
+Hytale 0.8 stores chunks in a RocksDB database at `<world>/db` instead of the
+older `chunks/*.region.bin` indexed-storage files. The server's
+`resources/ChunkStorage.json` selects `RocksDb`.
 
-Then
- - `version`: big-endian 32-bit integer
- - `blob_count`: big-endian 32-bit integer
- - `segment_size`: big-endian 32-bit integer
+The database has nine column families:
 
-Then
- - `blob_indexes`: an array of `blob_count` big-endian 32-bit integers
+| Column family         | Key length | Fixed prefix length |
+| --------------------- | ---------: | ------------------: |
+| `default`             |          — |                   0 |
+| `chunks`              |          8 |                   8 |
+| `sections`            |         12 |                  12 |
+| `entity_members`      |         12 |                  12 |
+| `entities`            |         16 |                  16 |
+| `block_components`    |         12 |                  12 |
+| `heightmap_nodes`     |         12 |                  12 |
+| `heightmap_internals` |         13 |                  13 |
+| `entity_sections`     |         12 |                  12 |
 
-The rest is the "storage" of the actual data.
+Keys are big-endian signed integers:
 
-To retrieve the "blob" for a chunk column you need to
-take the chunk x and chunk z and convert it to a region index:
+- `chunks`: `x`, `z` (chunk coordinates)
+- `sections`: `x`, `section_y`, `z` (32-block vertical section)
 
-```java
-int regionX = x >> 5;
-int regionZ = z >> 5;
-int localX = x & 31;
-int localZ = z & 31;
-long index = ((long)localX << 32) | (localZ & 0xFFFF_FFFFL);
+Values are uncompressed BSON documents. Hytale drops unused legacy families, so
+the reader opens only the three families it needs: `default`, `chunks`, and
+`sections`. It opens the database read-only through the Rust `rocksdb` binding.
+
+A `chunks` value contains the column-level components:
+
+```text
+Components.BlockChunk.Data
+    u8 needsPhysics
+    IntBytePalette tint (legacy height is absent in version 4+)
+
+Components.HeightmapColumn.Heightmap.TopValues
+    i32[1024], indexed by (localZ << 5) | localX
 ```
 
-Index into `blob_indexes` with this `index`.
-
-This will give you the `first_segment_index`.
-
-If `first_segment_index` is zero then there's no blob data stored for the chunk column.
-Otherwise
-
-`(first_segment_index - 1) * segment_size + HEADER_SIZE + (blob_count * 4)`
-is the byte offset in the file where the blob starts.
-
-Each blob starts with a blob header containing:
- - `src_length`: big-endian 32-bit integer
- - `compressed_length`: big-endian 32-bit integer
-
-After that there is `compressed_length` of zstd compressed bytes.
-Use a zstd library to decompress this and you get a BSON document.
-This BSON document contains all the data for the chunk column. Not just the voxels. The voxels themselves
-are in the `Components.ChunkColumn.Sections` array. The first entry in `Sections` is the lowest chunk (y = 0). Each entry of Sections looks something like this:
+A `sections` value contains the components for one vertical section. The first
+section is the lowest chunk (`y = 0`). Each section looks something like this:
 
 ```json
 {
@@ -62,7 +60,7 @@ are in the `Components.ChunkColumn.Sections` array. The first entry in `Sections
 ```
 
 The actual block data/voxels are in the `Components.Block.Data`. This is a binary format which starts with:
- - `block_migration_version`: big-endian 32-bit int (equals 10 last time I checked)
+ - `block_migration_version`: big-endian 32-bit int (equals 11 in Hytale 0.8.1)
  - `palette_type`: is a single byte enum where (Empty = 0, HalfByte = 1, Byte = 2, Short = 3)
 
 If palette type is 0 (Empty) there will be no data after. Otherwise,
@@ -106,7 +104,26 @@ After the first `palette` and `data` there's ticking block info:
  - `bitset_len`: The length of the serialized bitset to follow
  - `combined_ticking_block_bitset`: This is a bitset serailized as an array of 64-bit big-endian integers.
 
+The count and len are both 16-bit big-endian integers. `combined_ticking_block_bitset` is `bitset_len` number of 64 bit big-endian integers. You can probably use these as unsigned integers in other languages. Java doesn't have unsigned integers.
+
 The ticking blocks are both the `tickingBlocks` and `tickingWaitAdjacentBlocks` bitset combined with an or operation.
+
+```java
+if (paletteType != PaletteType.Empty) {
+    BitSet combinedTickingBlock = (BitSet)this.tickingBlocks.clone();
+    combinedTickingBlock.or(this.tickingWaitAdjacentBlocks);
+    // 16-bit integer is writen in big-endian
+    buf.writeShort(combinedTickingBlock.cardinality()); // the number of bits set to true in the BitSet.
+    long[] data = combinedTickingBlock.toLongArray();
+    // then length of the data array is written as a 16-bit big-endian
+    buf.writeShort(data.length);
+
+    // each long (64-bit integer is written) in big-endian
+    for(long l : data) {
+        buf.writeLong(l);
+    }
+}
+```
 
 Then there's two more `palette` and `data` combos back to back just like the first one:
  - `palette_type`: is a single byte enum where (Empty = 0, HalfByte = 1, Byte = 2, Short = 3)

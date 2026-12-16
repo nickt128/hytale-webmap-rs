@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use crate::color_util::{average_opaque_color, mix_color, multiply_color};
 use crate::hytale_assets::block_fluid::BlockFluid;
 use crate::hytale_assets::block_type::BlockType;
@@ -8,18 +7,18 @@ use crate::hytale_assets::texture_def::TextureDef;
 use foldhash::{HashMap, HashMapExt};
 use hex_color::HexColor;
 use image::{ImageFormat, ImageReader, Rgba, RgbaImage};
+use serde::Deserialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufReader, Cursor, Read};
 use std::sync::{Arc, LazyLock};
-use serde::Deserialize;
 use tracing::{error, info, warn};
 use zip::ZipArchive;
 use zip::result::ZipError;
 
-pub static TRANSPARENT_IMAGE: LazyLock<RgbaImage> = LazyLock::new(|| {
-    RgbaImage::from_pixel(32, 32, Rgba([0, 0, 0, 0]))
-});
+pub static TRANSPARENT_IMAGE: LazyLock<RgbaImage> =
+    LazyLock::new(|| RgbaImage::from_pixel(32, 32, Rgba([0, 0, 0, 0])));
 
 pub static BLOCK_TEXTURES: LazyLock<BlockData> = LazyLock::new(|| {
     let assets_dir =
@@ -66,7 +65,7 @@ impl BlockData {
             } else {
                 biome_tint
             };
-            return multiply_color(colour, tint)
+            return multiply_color(colour, tint);
         }
         if let Some(tint) = block.tint {
             colour = multiply_color(colour, tint);
@@ -76,7 +75,7 @@ impl BlockData {
 
     pub fn get_texture(&self, block_id: &str) -> Option<&RgbaImage> {
         if block_id == "Empty" {
-            return Some(&TRANSPARENT_IMAGE)
+            return Some(&TRANSPARENT_IMAGE);
         }
         self.blocks.get(block_id).map(|t| t.texture.as_ref())
     }
@@ -179,10 +178,16 @@ impl BlockData {
                             continue;
                         }
                     };
-                    let n = match file_name.to_string_lossy().trim_end_matches(".json").parse::<u32>() {
+                    let n = match file_name
+                        .to_string_lossy()
+                        .trim_end_matches(".json")
+                        .parse::<u32>()
+                    {
                         Ok(n) => n,
                         Err(err) => {
-                            error!("Failed to parse migration number from file name {file_name:?}: {err:?}");
+                            error!(
+                                "Failed to parse migration number from file name {file_name:?}: {err:?}"
+                            );
                             some_files_failed = true;
                             continue;
                         }
@@ -226,8 +231,14 @@ impl BlockData {
                 block_states = block_type.get_state().cloned();
                 match block_type {
                     BlockType::Cube(c) => (c.textures, c.tint_up, c.biome_tint_up.or(c.biome_tint)),
-                    BlockType::CubeWithModel(c) => (c.textures, c.tint_up, c.biome_tint_up.or(c.biome_tint)),
-                    BlockType::Model(m) => (m.custom_model_texture, None, m.biome_tint_up.or(m.biome_tint)),
+                    BlockType::CubeWithModel(c) => {
+                        (c.textures, c.tint_up, c.biome_tint_up.or(c.biome_tint))
+                    }
+                    BlockType::Model(m) => (
+                        m.custom_model_texture,
+                        None,
+                        m.biome_tint_up.or(m.biome_tint),
+                    ),
                 }
             };
 
@@ -237,9 +248,7 @@ impl BlockData {
 
             let tint = if let Some(tint) = tint_up.as_ref().and_then(|t| t.first()) {
                 match HexColor::parse(tint) {
-                    Ok(HexColor { r, g, b, a }) => {
-                        Some(Rgba([r, g, b, a]))
-                    }
+                    Ok(HexColor { r, g, b, a }) => Some(Rgba([r, g, b, a])),
                     Err(err) => {
                         error!("Failed to parse hex color: {err}");
                         None
@@ -295,22 +304,28 @@ impl BlockData {
                     let img = Arc::new(img);
                     info!("Extracted block texture: {block_id}");
                     let colour = average_opaque_color(&img);
-                    blocks.insert(block_id.clone(), ExtractedBlockData {
-                        colour,
-                        texture: img.clone(),
-                        biome_tint_percent,
-                        tint,
-                    });
+                    blocks.insert(
+                        block_id.clone(),
+                        ExtractedBlockData {
+                            colour,
+                            texture: img.clone(),
+                            biome_tint_percent,
+                            tint,
+                        },
+                    );
 
                     if let Some(state) = &block_states {
                         for id in state.definitions.keys() {
                             let id: Arc<str> = format!("*{block_id}_State_Definitions_{id}").into();
-                            blocks.insert(id, ExtractedBlockData {
-                                colour,
-                                texture: img.clone(),
-                                biome_tint_percent,
-                                tint,
-                            });
+                            blocks.insert(
+                                id,
+                                ExtractedBlockData {
+                                    colour,
+                                    texture: img.clone(),
+                                    biome_tint_percent,
+                                    tint,
+                                },
+                            );
                         }
                     }
                 }
@@ -337,9 +352,7 @@ impl BlockData {
             }
         }
 
-        Ok(BlockData {
-            blocks,
-        })
+        Ok(BlockData { blocks })
     }
 }
 

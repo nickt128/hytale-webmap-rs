@@ -1,6 +1,6 @@
 #![allow(unused)]
-use serde::Deserialize;
 use crate::hytale_assets::texture_def::TextureDef;
+use serde::Deserialize;
 
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "PascalCase")]

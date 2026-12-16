@@ -2,14 +2,14 @@ use crate::CHUNKS_PATH;
 use crate::block_data::BLOCK_TEXTURES;
 use crate::color_util::{blend_alpha, multiply_color};
 use fast_image_resize::{ResizeAlg, ResizeOptions, Resizer};
-use foldhash::HashMap;
 use foldhash::fast::RandomState;
 use glam::IVec2;
-use hytale_region::chunk_column_store::ChunkColumnStore;
+use hytale_region::chunk_store::ChunkStore;
 use hytale_region::chunk_util::{index_block, index_column};
-use hytale_region::region_file::RegionFile;
+use hytale_region::rocksdb_chunk_storage_provider::RocksDbChunkStorageProvider;
 use image::imageops::overlay;
 use image::{ImageBuffer, Rgba, RgbaImage};
+use std::sync::OnceLock;
 use std::sync::{LazyLock, Weak};
 use std::time::Instant;
 use tracing::{error, trace};
@@ -56,7 +56,11 @@ impl WorldMapReader {
                     let x = start_x + x_offset;
                     let z = start_z + z_offset;
 
-                    let BlockResult { block_id, y_level, biome_tint } = chunk_reader.get_block(x, z);
+                    let BlockResult {
+                        block_id,
+                        y_level,
+                        biome_tint,
+                    } = chunk_reader.get_block(x, z);
 
                     let texture = match BLOCK_TEXTURES.get_texture(block_id) {
                         Some(texture) => texture,
@@ -108,12 +112,7 @@ impl WorldMapReader {
                                 *pixel = multiply_color(*pixel, tint);
                             }
                         }
-                        overlay(
-                            &mut resized1,
-                            &resized,
-                            0,
-                            0,
-                        );
+                        overlay(&mut resized1, &resized, 0, 0);
                     }
 
                     overlay(
@@ -176,14 +175,14 @@ impl WorldMapReader {
 
 type LruCache<K, V> = lru::LruCache<K, V, RandomState>;
 struct ChunkReader {
-    regions: HashMap<IVec2, RegionFile>,
-    chunks: LruCache<IVec2, Option<ChunkColumnStore>>,
+    chunks: LruCache<IVec2, Option<ChunkStore>>,
 }
+
+static STORE: OnceLock<RocksDbChunkStorageProvider> = OnceLock::new();
 
 impl Default for ChunkReader {
     fn default() -> Self {
         ChunkReader {
-            regions: HashMap::default(),
             chunks: LruCache::with_hasher(257_usize.try_into().unwrap(), RandomState::default()),
         }
     }
@@ -204,17 +203,15 @@ impl ChunkReader {
         };
 
         let index = index_column(parsed_coords.chunk_local.x, parsed_coords.chunk_local.y);
-        let y = chunk.components.block_chunk.data.height.get(index as u32) as i32;
+        let y = chunk.components.heightmap_column.heightmap.top_values[index as usize];
         let tint = chunk.components.block_chunk.data.tint.get(index as u32);
-        let index_y = y >> 5;
-        let chunk = chunk
-            .components
-            .chunk_column
+        let section_y = y >> 5;
+        let section = chunk
             .sections
-            .get(index_y as usize)
-            .expect("Chunk index out of bounds");
+            .get(&section_y)
+            .expect("Chunk section out of bounds");
         let index = index_block(x, y, z);
-        let block_id = &chunk
+        let block_id = &section
             .components
             .block
             .data
@@ -231,15 +228,16 @@ impl ChunkReader {
 
     pub fn get_fluid_above(&mut self, y: i32, x: i32, z: i32) -> Option<(i32, &str)> {
         let parsed_coords = ParsedCoords::parse(IVec2::new(x, z));
-        let chunk_col = self
-            .get_chunk(&parsed_coords)
-            .map(|chunk_col| &chunk_col.components.chunk_column.sections)?;
+        let chunk_col = self.get_chunk(&parsed_coords)?;
 
         let mut search_y = 32 * 10 - 1;
 
         while search_y > y {
-            let y_index = (search_y >> 5) as usize;
-            let fluid_data = &chunk_col[y_index].components.fluid.data;
+            let Some(section) = chunk_col.sections.get(&(search_y >> 5)) else {
+                search_y -= 32;
+                continue;
+            };
+            let fluid_data = &section.components.fluid.data;
             if fluid_data.level_data.is_none() || fluid_data.type_palette.is_empty() {
                 search_y -= 32;
                 continue;
@@ -260,7 +258,7 @@ impl ChunkReader {
         None
     }
 
-    pub fn get_chunk(&mut self, parsed_coords: &ParsedCoords) -> Option<&ChunkColumnStore> {
+    pub fn get_chunk(&mut self, parsed_coords: &ParsedCoords) -> Option<&ChunkStore> {
         if self.chunks.contains(&parsed_coords.chunk_coords) {
             return self
                 .chunks
@@ -269,41 +267,39 @@ impl ChunkReader {
                 .as_ref();
         }
 
-        let region = self.get_region(parsed_coords);
-        let chunk_col = region
-            .get_chunk_column(index_column(
-                parsed_coords.region_local.x,
-                parsed_coords.region_local.y,
-            ))
+        let store = STORE.get_or_init(|| {
+            RocksDbChunkStorageProvider::open(&*CHUNKS_PATH)
+                .expect("failed to open Hytale RocksDB chunk store")
+        });
+        let chunk_col = store
+            .get_chunk(parsed_coords.chunk_coords.x, parsed_coords.chunk_coords.y)
             .map_err(|err| {
                 error!(
-                    "Failed to deserialize chunk column for chunk {} and region {}: {err:?}",
-                    parsed_coords.region_local, parsed_coords.region
+                    "Failed to deserialize chunk column for chunk {}: {err:?}",
+                    parsed_coords.chunk_coords
                 );
             })
             .ok()
-            .flatten();
+            .flatten()
+            .map(|mut chunk| {
+                for y in 0..10 {
+                    if let Some(section) = store
+                        .get_section(
+                            parsed_coords.chunk_coords.x,
+                            y,
+                            parsed_coords.chunk_coords.y,
+                        )
+                        .ok()
+                        .flatten()
+                    {
+                        chunk.sections.insert(y, section);
+                    }
+                }
+                chunk
+            });
         self.chunks
             .get_or_insert(parsed_coords.chunk_coords, || chunk_col)
             .as_ref()
-    }
-
-    pub fn get_region(&mut self, parsed_coords: &ParsedCoords) -> &RegionFile {
-        self.regions.entry(parsed_coords.region).or_insert_with(|| {
-            let filename =
-                RegionFile::filename_from_coords(parsed_coords.region.x, parsed_coords.region.y);
-            let region_path = CHUNKS_PATH.join(&filename);
-            let region_file = RegionFile::open(&region_path)
-                .map_err(|err| {
-                    error!("Failed to open region file: {:?}", err);
-                })
-                .ok();
-            if let Some(region_file) = region_file {
-                region_file
-            } else {
-                RegionFile::Missing
-            }
-        })
     }
 }
 
@@ -325,11 +321,7 @@ impl Default for BlockResult<'_> {
 
 #[derive(Copy, Clone)]
 pub struct ParsedCoords {
-    // the region that contains these coords
-    region: IVec2,
     chunk_coords: IVec2,
-    // chunk coords in region local space
-    region_local: IVec2,
     // coords in chunk local space
     chunk_local: IVec2,
 }
@@ -337,14 +329,10 @@ pub struct ParsedCoords {
 impl ParsedCoords {
     pub fn parse(pos: IVec2) -> ParsedCoords {
         let chunk_coords = pos >> 5;
-        let region = chunk_coords >> 5;
-        let region_local = chunk_coords & 31;
         let chunk_local = pos & 31;
 
         ParsedCoords {
-            region,
             chunk_coords,
-            region_local,
             chunk_local,
         }
     }
@@ -357,17 +345,14 @@ mod tests {
     #[test]
     fn test_coords_parser() {
         let parsed = ParsedCoords::parse(IVec2::new(1023, 1023));
-        // one region is 1024x1024
-        assert_eq!(parsed.region, IVec2::new(0, 0));
-        assert_eq!(parsed.region_local, IVec2::new(31, 31));
+        assert_eq!(parsed.chunk_coords, IVec2::new(31, 31));
         assert_eq!(parsed.chunk_local, IVec2::new(31, 31));
 
         let parsed = ParsedCoords::parse(IVec2::new(-1024, -1024));
-        assert_eq!(parsed.region, IVec2::new(-1, -1));
-        assert_eq!(parsed.region_local, IVec2::new(0, 0));
+        assert_eq!(parsed.chunk_coords, IVec2::new(-32, -32));
         assert_eq!(parsed.chunk_local, IVec2::new(0, 0));
 
         let parsed = ParsedCoords::parse(IVec2::new(1024, 1024));
-        assert_eq!(parsed.region, IVec2::new(1, 1));
+        assert_eq!(parsed.chunk_coords, IVec2::new(32, 32));
     }
 }
